@@ -1,0 +1,654 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZAYOU POV Engine v0.1</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #080d18;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+}
+
+header {
+  width: 100%;
+  padding: 14px;
+  text-align: center;
+  background: #111b2d;
+}
+
+header h2 {
+  margin: 0;
+  font-size: 17px;
+  letter-spacing: 2px;
+}
+
+header p {
+  color: #91a8ca;
+  font-size: 11px;
+  margin: 5px 0 0;
+}
+
+#stage {
+  position: relative;
+  width: min(100vw, 420px);
+  aspect-ratio: 9 / 16;
+  margin: 12px auto;
+  overflow: hidden;
+  background: #050912;
+  border: 1px solid #293b59;
+  border-radius: 12px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 7px 10px;
+  background: #07101dcc;
+  border: 1px solid #334763;
+  border-radius: 6px;
+  font-size: 10px;
+  color: #a8c5ed;
+  pointer-events: none;
+}
+
+#controls {
+  width: min(100%, 420px);
+  padding: 8px 14px 24px;
+}
+
+h3 {
+  font-size: 13px;
+  color: #9bb9e6;
+  margin: 12px 0;
+}
+
+.look {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 240px;
+  margin: auto;
+}
+
+button {
+  border: 1px solid #334d70;
+  background: #17263c;
+  color: white;
+  border-radius: 9px;
+  padding: 13px 8px;
+  font-size: 13px;
+  touch-action: none;
+}
+
+button:active {
+  background: #31527d;
+}
+
+.empty {
+  visibility: hidden;
+}
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+#record {
+  background: #762b3b;
+  border-color: #a34a5d;
+}
+
+#reset {
+  background: #26364d;
+}
+
+#message {
+  text-align: center;
+  color: #a7b6cb;
+  font-size: 11px;
+  line-height: 1.5;
+  margin-top: 12px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>ZAYOU AI ANIMATION FACTORY</h2>
+  <p>POV ENGINE · PROTOTYPE 0.1</p>
+</header>
+
+<div id="stage">
+  <div id="status">3D ENGINE INITIALIZING...</div>
+</div>
+
+<div id="controls">
+  <h3>CAMERA CONTROL</h3>
+
+  <div class="look">
+    <div class="empty"></div>
+    <button data-look="up">▲</button>
+    <div class="empty"></div>
+
+    <button data-look="left">◀</button>
+    <button id="reset">RESET</button>
+    <button data-look="right">▶</button>
+
+    <div class="empty"></div>
+    <button data-look="down">▼</button>
+    <div class="empty"></div>
+  </div>
+
+  <div class="actions">
+    <button id="record">● MULAI REKAM</button>
+    <button id="stop" disabled>■ BERHENTI</button>
+  </div>
+
+  <div id="message">
+    Tekan tombol arah untuk menggerakkan kamera.
+    Rekaman akan disimpan dalam format WebM.
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+const stage = document.getElementById("stage");
+const status = document.getElementById("status");
+const message = document.getElementById("message");
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x080e20);
+scene.fog = new THREE.Fog(0x080e20, 5, 15);
+
+const camera = new THREE.PerspectiveCamera(
+  65, 9 / 16, 0.1, 100
+);
+
+camera.position.set(0, 1.6, 3.2);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  preserveDrawingBuffer: true
+});
+
+renderer.setPixelRatio(
+  Math.min(window.devicePixelRatio, 1.5)
+);
+
+renderer.setSize(stage.clientWidth, stage.clientHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+stage.appendChild(renderer.domElement);
+
+// MATERIALS
+const materials = {
+  wall: new THREE.MeshStandardMaterial({
+    color: 0x202c42,
+    roughness: 1
+  }),
+  floor: new THREE.MeshStandardMaterial({
+    color: 0x111827,
+    roughness: 1
+  }),
+  door: new THREE.MeshStandardMaterial({
+    color: 0x493c37,
+    roughness: 1
+  }),
+  dark: new THREE.MeshStandardMaterial({
+    color: 0x02040a,
+    roughness: 1
+  }),
+  blue: new THREE.MeshStandardMaterial({
+    color: 0x6a9bc9,
+    roughness: 1
+  }),
+  skin: new THREE.MeshStandardMaterial({
+    color: 0xb9856d,
+    roughness: 0.9
+  })
+};
+
+// LIGHTING
+scene.add(new THREE.HemisphereLight(
+  0x526b9c, 0x080a12, 1.1
+));
+
+const blueLight = new THREE.PointLight(
+  0x7195db, 20, 9
+);
+blueLight.position.set(-2, 2.5, 1);
+scene.add(blueLight);
+
+const doorLight = new THREE.PointLight(
+  0x8aa9d8, 8, 4
+);
+doorLight.position.set(1.5, 2, -3);
+scene.add(doorLight);
+
+// BASIC 3D OBJECT HELPER
+function block(name, size, position, material) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(...size),
+    material
+  );
+
+  mesh.name = name;
+  mesh.position.set(...position);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ROOM FLOOR
+block(
+  "Floor",
+  [8, 0.2, 9],
+  [0, -0.1, -0.5],
+  materials.floor
+);
+
+// SIDE WALLS
+block(
+  "Left Wall",
+  [0.2, 3.5, 9],
+  [-4, 1.65, -0.5],
+  materials.wall
+);
+
+block(
+  "Right Wall",
+  [0.2, 3.5, 9],
+  [4, 1.65, -0.5],
+  materials.wall
+);
+
+// BACK WALL WITH DOOR AND HALLWAY OPENING
+block(
+  "Back Left Wall",
+  [2.0, 3.5, 0.2],
+  [-3, 1.65, -4.5],
+  materials.wall
+);
+
+block(
+  "Back Center Wall",
+  [2.0, 3.5, 0.2],
+  [0, 1.65, -4.5],
+  materials.wall
+);
+
+block(
+  "Back Right Wall",
+  [1.0, 3.5, 0.2],
+  [3.5, 1.65, -4.5],
+  materials.wall
+);
+
+// FRONT DOOR
+block(
+  "Front Door",
+  [1.8, 2.8, 0.12],
+  [1.5, 1.4, -4.38],
+  materials.door
+);
+
+// DOOR FRAME
+const frameMat = new THREE.MeshStandardMaterial({
+  color: 0x75665b,
+  roughness: 1
+});
+
+block("Door Frame Left", [0.12, 3, 0.2],
+  [0.55, 1.5, -4.3], frameMat);
+
+block("Door Frame Right", [0.12, 3, 0.2],
+  [2.45, 1.5, -4.3], frameMat);
+
+block("Door Frame Top", [2, 0.12, 0.2],
+  [1.5, 2.95, -4.3], frameMat);
+
+// DARK HALLWAY
+block(
+  "Hallway Darkness",
+  [2, 3, 3],
+  [-2.3, 1.5, -5.9],
+  materials.dark
+);
+
+// DOOR HANDLE
+const handle = new THREE.Mesh(
+  new THREE.SphereGeometry(0.07, 12, 12),
+  new THREE.MeshStandardMaterial({
+    color: 0xc5a65e,
+    metalness: 0.5,
+    roughness: 0.4
+  })
+);
+
+handle.position.set(2.15, 1.35, -4.25);
+scene.add(handle);
+
+// CAMERA-ATTACHED OBJECTS
+const viewObjects = new THREE.Group();
+camera.add(viewObjects);
+scene.add(camera);
+
+// PHONE BODY
+const phoneBody = new THREE.Mesh(
+  new THREE.BoxGeometry(0.36, 0.62, 0.045),
+  new THREE.MeshStandardMaterial({
+    color: 0x151a23,
+    roughness: 0.5
+  })
+);
+
+phoneBody.position.set(0.31, -0.30, -0.78);
+viewObjects.add(phoneBody);
+
+// PHONE SCREEN
+const screenCanvas = document.createElement("canvas");
+screenCanvas.width = 512;
+screenCanvas.height = 900;
+
+const ctx = screenCanvas.getContext("2d");
+
+function drawPhone() {
+  ctx.fillStyle = "#e7edf5";
+  ctx.fillRect(0, 0, 512, 900);
+
+  ctx.fillStyle = "#17243b";
+  ctx.fillRect(0, 0, 512, 125);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 40px Arial";
+  ctx.fillText("Ibu", 35, 76);
+
+  ctx.fillStyle = "#263b5b";
+  ctx.font = "28px Arial";
+  ctx.fillText("22:47", 35, 170);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(20, 205, 390, 150);
+
+  ctx.fillStyle = "#1d2d45";
+  ctx.font = "25px Arial";
+  ctx.fillText("Ibu", 42, 247);
+  ctx.fillText("Adi, buka pintunya.", 42, 290);
+  ctx.fillText("Ibu sudah di depan.", 42, 328);
+
+  ctx.fillStyle = "#d5e7ff";
+  ctx.fillRect(115, 400, 375, 115);
+
+  ctx.fillStyle = "#1d2d45";
+  ctx.fillText("Ibu masih di Bekasi.", 135, 445);
+  ctx.fillText("Kok bisa di depan?", 135, 485);
+
+  ctx.fillStyle = "#bb2639";
+  ctx.font = "bold 35px Arial";
+  ctx.fillText("JANGAN BUKA PINTU", 30, 720);
+
+  ctx.fillStyle = "#64748b";
+  ctx.font = "23px Arial";
+  ctx.fillText("ZAYOU POV ENGINE", 30, 850);
+}
+
+drawPhone();
+
+const phoneTexture = new THREE.CanvasTexture(screenCanvas);
+phoneTexture.colorSpace = THREE.SRGBColorSpace;
+
+const phoneScreen = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.325, 0.575),
+  new THREE.MeshBasicMaterial({
+    map: phoneTexture
+  })
+);
+
+phoneScreen.position.set(0.31, -0.30, -0.755);
+viewObjects.add(phoneScreen);
+
+// SIMPLE STYLIZED HANDS
+function makeHand(x, y, z, scale = 1) {
+  const hand = new THREE.Group();
+
+  const palm = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      0.16 * scale,
+      0.22 * scale,
+      0.12 * scale
+    ),
+    materials.skin
+  );
+
+  palm.position.set(0, 0, 0);
+  hand.add(palm);
+
+  for (let i = 0; i < 4; i++) {
+    const finger = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        0.032 * scale,
+        0.13 * scale,
+        0.07 * scale
+      ),
+      materials.skin
+    );
+
+    finger.position.set(
+      -0.055 * scale + i * 0.037 * scale,
+      0.15 * scale,
+      0
+    );
+
+    hand.add(finger);
+  }
+
+  const thumb = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      0.045 * scale,
+      0.12 * scale,
+      0.07 * scale
+    ),
+    materials.skin
+  );
+
+  thumb.position.set(0.105 * scale, 0.02 * scale, 0);
+  thumb.rotation.z = -0.5;
+  hand.add(thumb);
+
+  hand.position.set(x, y, z);
+  viewObjects.add(hand);
+
+  return hand;
+}
+
+const leftHand = makeHand(
+  0.12, -0.52, -0.72, 1.0
+);
+
+const rightHand = makeHand(
+  0.48, -0.53, -0.72, 0.9
+);
+
+// CAMERA LOOK CONTROL
+let yaw = 0;
+let pitch = 0;
+
+const held = {
+  left: false,
+  right: false,
+  up: false,
+  down: false
+};
+
+document.querySelectorAll("[data-look]").forEach(button => {
+  const direction = button.dataset.look;
+
+  button.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    held[direction] = true;
+  });
+
+  const release = () => {
+    held[direction] = false;
+  };
+
+  button.addEventListener("pointerup", release);
+  button.addEventListener("pointerleave", release);
+  button.addEventListener("pointercancel", release);
+});
+
+document.getElementById("reset").onclick = () => {
+  yaw = 0;
+  pitch = 0;
+};
+
+// RECORDING
+let recorder = null;
+let chunks = [];
+
+const recordButton = document.getElementById("record");
+const stopButton = document.getElementById("stop");
+
+recordButton.onclick = () => {
+  const stream = renderer.domElement.captureStream(30);
+
+  const mimeTypes = [
+    "video/webm;codecs=vp9",
+    "video/webm;codecs=vp8",
+    "video/webm"
+  ];
+
+  const supported = mimeTypes.find(type =>
+    MediaRecorder.isTypeSupported(type)
+  );
+
+  if (!supported) {
+    message.textContent =
+      "Browser tidak mendukung format rekaman WebM.";
+    return;
+  }
+
+  chunks = [];
+
+  recorder = new MediaRecorder(stream, {
+    mimeType: supported
+  });
+
+  recorder.ondataavailable = event => {
+    if (event.data.size > 0) {
+      chunks.push(event.data);
+    }
+  };
+
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, {
+      type: supported
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "zayou-pov-prototype.webm";
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    message.textContent =
+      "Rekaman selesai. File WebM sudah diunduh.";
+  };
+
+  recorder.start();
+
+  recordButton.disabled = true;
+  stopButton.disabled = false;
+  message.textContent = "Merekam adegan POV...";
+};
+
+stopButton.onclick = () => {
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+  }
+
+  recordButton.disabled = false;
+  stopButton.disabled = true;
+};
+
+// RESPONSIVE RESIZE
+window.addEventListener("resize", () => {
+  const width = stage.clientWidth;
+  const height = stage.clientHeight;
+
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(width, height);
+});
+
+// ANIMATION LOOP
+function animate() {
+  requestAnimationFrame(animate);
+
+  const speed = 0.018;
+
+  if (held.left) yaw += speed;
+  if (held.right) yaw -= speed;
+  if (held.up) pitch += speed;
+  if (held.down) pitch -= speed;
+
+  pitch = THREE.MathUtils.clamp(
+    pitch, -0.8, 0.8
+  );
+
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+status.textContent = "POV ENGINE ONLINE";
+message.textContent =
+  "Mesin 3D aktif. Gunakan tombol arah untuk melihat ruangan.";
+
+</script>
+</body>
+  </html>
+  
