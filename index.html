@@ -3,548 +3,558 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ZAYOU POV Engine v0.1</title>
-
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ZAYOU AI Animation Factory v0.5</title>
 <style>
-* {
-  box-sizing: border-box;
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#080d19;font-family:Arial,sans-serif}
+canvas{display:block}
+#ui{position:fixed;inset:0;pointer-events:none;color:white}
+.top{
+ position:absolute;top:14px;left:14px;padding:11px 14px;
+ background:#101a2bdc;border:1px solid #34415d;
+ border-radius:9px;font-size:11px;letter-spacing:1px
 }
-
-body {
-  margin: 0;
-  background: #080d18;
-  color: white;
-  font-family: Arial, sans-serif;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-height: 100vh;
+#status{
+ position:absolute;bottom:78px;left:50%;
+ transform:translateX(-50%);white-space:nowrap;
+ background:#101a2bdc;padding:9px 13px;
+ border-radius:8px;font-size:11px;color:#c5d1e9
 }
-
-header {
-  width: 100%;
-  padding: 14px;
-  text-align: center;
-  background: #111b2d;
+.controls{
+ position:absolute;bottom:18px;left:50%;
+ transform:translateX(-50%);display:flex;gap:8px;
+ pointer-events:auto
 }
-
-header h2 {
-  margin: 0;
-  font-size: 17px;
-  letter-spacing: 2px;
+button{
+ background:#202d49;color:white;border:1px solid #53658a;
+ border-radius:8px;padding:12px 15px;font-size:11px
 }
-
-header p {
-  color: #91a8ca;
-  font-size: 11px;
-  margin: 5px 0 0;
-}
-
-#stage {
-  position: relative;
-  width: min(100vw, 420px);
-  aspect-ratio: 9 / 16;
-  margin: 12px auto;
-  overflow: hidden;
-  background: #050912;
-  border: 1px solid #293b59;
-  border-radius: 12px;
-}
-
-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-#status {
-  position: absolute;
-  top: 12px;
-  left: 12px;
-  padding: 7px 10px;
-  background: #07101dcc;
-  border: 1px solid #334763;
-  border-radius: 6px;
-  font-size: 10px;
-  color: #a8c5ed;
-  pointer-events: none;
-}
-
-#controls {
-  width: min(100%, 420px);
-  padding: 8px 14px 24px;
-}
-
-h3 {
-  font-size: 13px;
-  color: #9bb9e6;
-  margin: 12px 0;
-}
-
-.look {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  max-width: 240px;
-  margin: auto;
-}
-
-button {
-  border: 1px solid #334d70;
-  background: #17263c;
-  color: white;
-  border-radius: 9px;
-  padding: 13px 8px;
-  font-size: 13px;
-  touch-action: none;
-}
-
-button:active {
-  background: #31527d;
-}
-
-.empty {
-  visibility: hidden;
-}
-
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-top: 14px;
-}
-
-#record {
-  background: #762b3b;
-  border-color: #a34a5d;
-}
-
-#reset {
-  background: #26364d;
-}
-
-#message {
-  text-align: center;
-  color: #a7b6cb;
-  font-size: 11px;
-  line-height: 1.5;
-  margin-top: 12px;
-}
+#hint{position:absolute;top:57px;left:15px;color:#a9b6ce;font-size:10px}
 </style>
-</head>
-
-<body>
-
-<header>
-  <h2>ZAYOU AI ANIMATION FACTORY</h2>
-  <p>POV ENGINE · PROTOTYPE 0.1</p>
-</header>
-
-<div id="stage">
-  <div id="status">3D ENGINE INITIALIZING...</div>
-</div>
-
-<div id="controls">
-  <h3>CAMERA CONTROL</h3>
-
-  <div class="look">
-    <div class="empty"></div>
-    <button data-look="up">▲</button>
-    <div class="empty"></div>
-
-    <button data-look="left">◀</button>
-    <button id="reset">RESET</button>
-    <button data-look="right">▶</button>
-
-    <div class="empty"></div>
-    <button data-look="down">▼</button>
-    <div class="empty"></div>
-  </div>
-
-  <div class="actions">
-    <button id="record">● MULAI REKAM</button>
-    <button id="stop" disabled>■ BERHENTI</button>
-  </div>
-
-  <div id="message">
-    Tekan tombol arah untuk menggerakkan kamera.
-    Rekaman akan disimpan dalam format WebM.
-  </div>
-</div>
-
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
-  }
-}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}
 </script>
+</head>
+<body>
+<div id="ui">
+ <div class="top">ZAYOU AI ANIMATION FACTORY</div>
+ <div id="hint">POV CAMERA | SMOOTH ANIMATION</div>
+ <div id="status">SCENE 01 | READY</div>
+ <div class="controls">
+  <button id="reset">RESET KAMERA</button>
+  <button id="record">REKAM VIDEO</button>
+ </div>
+</div>
 
 <script type="module">
 import * as THREE from "three";
 
-const stage = document.getElementById("stage");
-const status = document.getElementById("status");
-const message = document.getElementById("message");
+/* =========================
+   RENDERER
+========================= */
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080e20);
-scene.fog = new THREE.Fog(0x080e20, 5, 15);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x080d1b);
+scene.fog=new THREE.Fog(0x080d1b,7,15);
 
-const camera = new THREE.PerspectiveCamera(
-  65, 9 / 16, 0.1, 100
+const camera=new THREE.PerspectiveCamera(
+ 62,innerWidth/innerHeight,.1,100
 );
+camera.position.set(0,1.6,3);
 
-camera.position.set(0, 1.6, 3.2);
+const renderer=new THREE.WebGLRenderer({
+ antialias:true,
+ powerPreference:"high-performance"
+});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+renderer.shadowMap.enabled=false;
+document.body.appendChild(renderer.domElement);
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  preserveDrawingBuffer: true
+/* =========================
+   LIGHTING
+========================= */
+
+scene.add(new THREE.HemisphereLight(0x91a6d7,0x171523,1.4));
+
+const mainLight=new THREE.PointLight(0x536fae,25,10,2);
+mainLight.position.set(0,2.8,-1);
+scene.add(mainLight);
+
+const fillLight=new THREE.PointLight(0x263b72,10,7,2);
+fillLight.position.set(-3,1.5,-3);
+scene.add(fillLight);
+
+/* =========================
+   MATERIALS
+========================= */
+
+const wallMat=new THREE.MeshStandardMaterial({
+ color:0x171d2c,roughness:.95
+});
+const floorMat=new THREE.MeshStandardMaterial({
+ color:0x292a39,roughness:.95
+});
+const woodMat=new THREE.MeshStandardMaterial({
+ color:0x40302f,roughness:.85
+});
+const skinMat=new THREE.MeshStandardMaterial({
+ color:0xc88f72,roughness:.8
+});
+const skinLight=new THREE.MeshStandardMaterial({
+ color:0xd8a084,roughness:.75
+});
+const nailMat=new THREE.MeshStandardMaterial({
+ color:0xe8c2b2,roughness:.6
 });
 
-renderer.setPixelRatio(
-  Math.min(window.devicePixelRatio, 1.5)
-);
+/* =========================
+   ROOM
+========================= */
 
-renderer.setSize(stage.clientWidth, stage.clientHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
-
-stage.appendChild(renderer.domElement);
-
-// MATERIALS
-const materials = {
-  wall: new THREE.MeshStandardMaterial({
-    color: 0x202c42,
-    roughness: 1
-  }),
-  floor: new THREE.MeshStandardMaterial({
-    color: 0x111827,
-    roughness: 1
-  }),
-  door: new THREE.MeshStandardMaterial({
-    color: 0x493c37,
-    roughness: 1
-  }),
-  dark: new THREE.MeshStandardMaterial({
-    color: 0x02040a,
-    roughness: 1
-  }),
-  blue: new THREE.MeshStandardMaterial({
-    color: 0x6a9bc9,
-    roughness: 1
-  }),
-  skin: new THREE.MeshStandardMaterial({
-    color: 0xb9856d,
-    roughness: 0.9
-  })
-};
-
-// LIGHTING
-scene.add(new THREE.HemisphereLight(
-  0x526b9c, 0x080a12, 1.1
-));
-
-const blueLight = new THREE.PointLight(
-  0x7195db, 20, 9
-);
-blueLight.position.set(-2, 2.5, 1);
-scene.add(blueLight);
-
-const doorLight = new THREE.PointLight(
-  0x8aa9d8, 8, 4
-);
-doorLight.position.set(1.5, 2, -3);
-scene.add(doorLight);
-
-// BASIC 3D OBJECT HELPER
-function block(name, size, position, material) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(...size),
-    material
-  );
-
-  mesh.name = name;
-  mesh.position.set(...position);
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
-  scene.add(mesh);
-  return mesh;
+function box(w,h,d,mat,x,y,z){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.position.set(x,y,z);
+ scene.add(m);
+ return m;
 }
 
-// ROOM FLOOR
-block(
-  "Floor",
-  [8, 0.2, 9],
-  [0, -0.1, -0.5],
-  materials.floor
+box(10,.15,12,floorMat,0,-.08,-2);
+box(10,4,.18,wallMat,0,2,-6);
+box(.18,4,12,wallMat,-5,2,-2);
+box(.18,4,12,wallMat,5,2,-2);
+
+box(2.4,.025,2,
+ new THREE.MeshStandardMaterial({color:0x743f4c}),
+ 0,.015,-1.7);
+
+box(1.5,2.8,.12,woodMat,0,1.4,-5.85);
+
+const handle=new THREE.Mesh(
+ new THREE.SphereGeometry(.055,16,12),
+ new THREE.MeshStandardMaterial({
+  color:0xb8a37e,metalness:.5,roughness:.35
+ })
 );
-
-// SIDE WALLS
-block(
-  "Left Wall",
-  [0.2, 3.5, 9],
-  [-4, 1.65, -0.5],
-  materials.wall
-);
-
-block(
-  "Right Wall",
-  [0.2, 3.5, 9],
-  [4, 1.65, -0.5],
-  materials.wall
-);
-
-// BACK WALL WITH DOOR AND HALLWAY OPENING
-block(
-  "Back Left Wall",
-  [2.0, 3.5, 0.2],
-  [-3, 1.65, -4.5],
-  materials.wall
-);
-
-block(
-  "Back Center Wall",
-  [2.0, 3.5, 0.2],
-  [0, 1.65, -4.5],
-  materials.wall
-);
-
-block(
-  "Back Right Wall",
-  [1.0, 3.5, 0.2],
-  [3.5, 1.65, -4.5],
-  materials.wall
-);
-
-// FRONT DOOR
-block(
-  "Front Door",
-  [1.8, 2.8, 0.12],
-  [1.5, 1.4, -4.38],
-  materials.door
-);
-
-// DOOR FRAME
-const frameMat = new THREE.MeshStandardMaterial({
-  color: 0x75665b,
-  roughness: 1
-});
-
-block("Door Frame Left", [0.12, 3, 0.2],
-  [0.55, 1.5, -4.3], frameMat);
-
-block("Door Frame Right", [0.12, 3, 0.2],
-  [2.45, 1.5, -4.3], frameMat);
-
-block("Door Frame Top", [2, 0.12, 0.2],
-  [1.5, 2.95, -4.3], frameMat);
-
-// DARK HALLWAY
-block(
-  "Hallway Darkness",
-  [2, 3, 3],
-  [-2.3, 1.5, -5.9],
-  materials.dark
-);
-
-// DOOR HANDLE
-const handle = new THREE.Mesh(
-  new THREE.SphereGeometry(0.07, 12, 12),
-  new THREE.MeshStandardMaterial({
-    color: 0xc5a65e,
-    metalness: 0.5,
-    roughness: 0.4
-  })
-);
-
-handle.position.set(2.15, 1.35, -4.25);
+handle.position.set(.55,1.35,-5.72);
 scene.add(handle);
 
-// CAMERA-ATTACHED OBJECTS
-const viewObjects = new THREE.Group();
-camera.add(viewObjects);
+box(1.7,2.7,.1,
+ new THREE.MeshStandardMaterial({color:0x050710}),
+ -2.1,1.35,-5.75);
+
+/* =========================
+   PHONE
+========================= */
+
 scene.add(camera);
 
-// PHONE BODY
-const phoneBody = new THREE.Mesh(
-  new THREE.BoxGeometry(0.36, 0.62, 0.045),
-  new THREE.MeshStandardMaterial({
-    color: 0x151a23,
-    roughness: 0.5
-  })
+const phone=new THREE.Group();
+camera.add(phone);
+
+const phoneBody=new THREE.Mesh(
+ new THREE.BoxGeometry(.205,.37,.025),
+ new THREE.MeshStandardMaterial({
+  color:0x101115,roughness:.35,metalness:.35
+ })
 );
+phone.add(phoneBody);
 
-phoneBody.position.set(0.31, -0.30, -0.78);
-viewObjects.add(phoneBody);
+const screenCanvas=document.createElement("canvas");
+screenCanvas.width=512;
+screenCanvas.height=1024;
+const ctx=screenCanvas.getContext("2d");
 
-// PHONE SCREEN
-const screenCanvas = document.createElement("canvas");
-screenCanvas.width = 512;
-screenCanvas.height = 900;
+function drawScreen(){
+ ctx.fillStyle="#111827";
+ ctx.fillRect(0,0,512,1024);
 
-const ctx = screenCanvas.getContext("2d");
+ ctx.fillStyle="#f1f3f8";
+ ctx.font="bold 38px Arial";
+ ctx.fillText("22:47",35,65);
 
-function drawPhone() {
-  ctx.fillStyle = "#e7edf5";
-  ctx.fillRect(0, 0, 512, 900);
+ ctx.fillStyle="#25334b";
+ ctx.fillRect(20,115,472,95);
 
-  ctx.fillStyle = "#17243b";
-  ctx.fillRect(0, 0, 512, 125);
+ ctx.fillStyle="white";
+ ctx.font="bold 30px Arial";
+ ctx.fillText("Ibu",42,155);
+ ctx.font="22px Arial";
+ ctx.fillText("Pesan sekarang",42,185);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 40px Arial";
-  ctx.fillText("Ibu", 35, 76);
+ ctx.fillStyle="#273a55";
+ ctx.beginPath();
+ ctx.roundRect(25,260,390,120,20);
+ ctx.fill();
 
-  ctx.fillStyle = "#263b5b";
-  ctx.font = "28px Arial";
-  ctx.fillText("22:47", 35, 170);
+ ctx.fillStyle="white";
+ ctx.font="25px Arial";
+ ctx.fillText("Nak, ibu sudah",45,305);
+ ctx.fillText("di depan rumah.",45,345);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(20, 205, 390, 150);
+ ctx.fillStyle="#344b6b";
+ ctx.beginPath();
+ ctx.roundRect(110,420,375,145,20);
+ ctx.fill();
 
-  ctx.fillStyle = "#1d2d45";
-  ctx.font = "25px Arial";
-  ctx.fillText("Ibu", 42, 247);
-  ctx.fillText("Adi, buka pintunya.", 42, 290);
-  ctx.fillText("Ibu sudah di depan.", 42, 328);
+ ctx.fillStyle="white";
+ ctx.fillText("Bukakan pintunya.",130,465);
+ ctx.fillText("Ibu kedinginan.",130,510);
 
-  ctx.fillStyle = "#d5e7ff";
-  ctx.fillRect(115, 400, 375, 115);
+ ctx.fillStyle="#c34b5b";
+ ctx.font="bold 25px Arial";
+ ctx.fillText("JANGAN BUKA PINTU",45,700);
 
-  ctx.fillStyle = "#1d2d45";
-  ctx.fillText("Ibu masih di Bekasi.", 135, 445);
-  ctx.fillText("Kok bisa di depan?", 135, 485);
+ ctx.fillStyle="#8290a8";
+ ctx.font="20px Arial";
+ ctx.fillText("Pesan terakhir diterima",45,755);
+ ctx.fillText("22:47",45,790);
+}
+drawScreen();
 
-  ctx.fillStyle = "#bb2639";
-  ctx.font = "bold 35px Arial";
-  ctx.fillText("JANGAN BUKA PINTU", 30, 720);
+const screenTexture=new THREE.CanvasTexture(screenCanvas);
+screenTexture.colorSpace=THREE.SRGBColorSpace;
 
-  ctx.fillStyle = "#64748b";
-  ctx.font = "23px Arial";
-  ctx.fillText("ZAYOU POV ENGINE", 30, 850);
+const screen=new THREE.Mesh(
+ new THREE.PlaneGeometry(.185,.345),
+ new THREE.MeshBasicMaterial({map:screenTexture})
+);
+screen.position.z=.013;
+phone.add(screen);
+phone.position.set(0,-.37,-.88);
+
+/* =========================
+   SKELETAL HAND SYSTEM
+========================= */
+
+const sphereGeo=new THREE.SphereGeometry(1,16,12);
+
+function sphere(parent,pos,scale,material){
+ const m=new THREE.Mesh(sphereGeo,material);
+ m.position.set(...pos);
+ m.scale.set(...scale);
+ parent.add(m);
+ return m;
 }
 
-drawPhone();
-
-const phoneTexture = new THREE.CanvasTexture(screenCanvas);
-phoneTexture.colorSpace = THREE.SRGBColorSpace;
-
-const phoneScreen = new THREE.Mesh(
-  new THREE.PlaneGeometry(0.325, 0.575),
-  new THREE.MeshBasicMaterial({
-    map: phoneTexture
-  })
-);
-
-phoneScreen.position.set(0.31, -0.30, -0.755);
-viewObjects.add(phoneScreen);
-
-// SIMPLE STYLIZED HANDS
-function makeHand(x, y, z, scale = 1) {
-  const hand = new THREE.Group();
-
-  const palm = new THREE.Mesh(
-    new THREE.BoxGeometry(
-      0.16 * scale,
-      0.22 * scale,
-      0.12 * scale
-    ),
-    materials.skin
-  );
-
-  palm.position.set(0, 0, 0);
-  hand.add(palm);
-
-  for (let i = 0; i < 4; i++) {
-    const finger = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        0.032 * scale,
-        0.13 * scale,
-        0.07 * scale
-      ),
-      materials.skin
-    );
-
-    finger.position.set(
-      -0.055 * scale + i * 0.037 * scale,
-      0.15 * scale,
-      0
-    );
-
-    hand.add(finger);
-  }
-
-  const thumb = new THREE.Mesh(
-    new THREE.BoxGeometry(
-      0.045 * scale,
-      0.12 * scale,
-      0.07 * scale
-    ),
-    materials.skin
-  );
-
-  thumb.position.set(0.105 * scale, 0.02 * scale, 0);
-  thumb.rotation.z = -0.5;
-  hand.add(thumb);
-
-  hand.position.set(x, y, z);
-  viewObjects.add(hand);
-
-  return hand;
+function capsule(parent,length,radius,material){
+ const m=new THREE.Mesh(
+  new THREE.CapsuleGeometry(radius,length,4,8),
+  material
+ );
+ m.position.y=length/2;
+ parent.add(m);
+ return m;
 }
 
-const leftHand = makeHand(
-  0.12, -0.52, -0.72, 1.0
-);
+// Setiap jari terdiri dari tiga ruas yang saling terhubung.
+function createFinger(parent,x,length,index){
+ const root=new THREE.Group();
+ root.position.set(x,.075,0);
+ parent.add(root);
 
-const rightHand = makeHand(
-  0.48, -0.53, -0.72, 0.9
-);
+ const r=index===0||index===3?.0125:.014;
 
-// CAMERA LOOK CONTROL
-let yaw = 0;
-let pitch = 0;
+ const firstLength=length*.43;
+ const secondLength=length*.34;
+ const thirdLength=length*.23;
 
-const held = {
-  left: false,
-  right: false,
-  up: false,
-  down: false
-};
+ const bone1=capsule(root,firstLength,r,skinMat);
+ const joint1=new THREE.Group();
+ joint1.position.y=firstLength;
+ root.add(joint1);
+ sphere(joint1,[0,0,0],[r*1.05,r*1.05,r*1.05],skinLight);
 
-document.querySelectorAll("[data-look]").forEach(button => {
-  const direction = button.dataset.look;
+ const bone2=capsule(joint1,secondLength,r*.9,skinLight);
+ const joint2=new THREE.Group();
+ joint2.position.y=secondLength;
+ joint1.add(joint2);
+ sphere(joint2,[0,0,0],[r*.95,r*.95,r*.95],skinLight);
 
-  button.addEventListener("pointerdown", event => {
-    event.preventDefault();
-    held[direction] = true;
-  });
+ const bone3=capsule(joint2,thirdLength,r*.8,skinMat);
+ const tip=sphere(
+  joint2,[0,thirdLength,0],
+  [r*.8,r*.8,r*.8],skinMat
+ );
 
-  const release = () => {
-    held[direction] = false;
-  };
+ // Kuku kecil
+ const nail=sphere(
+  joint2,[0,thirdLength*.72,r*.7],
+  [r*.65,r*.9,.0035],nailMat
+ );
 
-  button.addEventListener("pointerup", release);
-  button.addEventListener("pointerleave", release);
-  button.addEventListener("pointercancel", release);
+ return {
+  root,joint1,joint2,
+  base:root.rotation.x,
+  middle:joint1.rotation.x,
+  tip:joint2.rotation.x,
+  phase:index*.45
+ };
+}
+
+function createHand(isLeft){
+ const side=isLeft?-1:1;
+ const hand=new THREE.Group();
+
+ // Lengan bawah
+ const forearm=sphere(
+  hand,[0,-.17,0],[.047,.17,.045],skinMat
+ );
+
+ // Pergelangan
+ const wrist=sphere(
+  hand,[0,-.035,0],[.055,.055,.04],skinLight
+ );
+
+ // Telapak tangan
+ const palm=sphere(
+  hand,[0,0,0],[.083,.105,.037],skinMat
+ );
+
+ // Empat jari
+ const fingerLengths=[.115,.145,.137,.108];
+ const fingerXs=[-.058,-.020,.020,.058];
+
+ const fingers=fingerXs.map((x,i)=>
+  createFinger(hand,x,fingerLengths[i],i)
+ );
+
+ // Ibu jari memiliki dua ruas
+ const thumb=new THREE.Group();
+ thumb.position.set(side*.067,-.025,0);
+ thumb.rotation.z=side*.35;
+ hand.add(thumb);
+
+ const thumb1=capsule(thumb,.075,.019,skinMat);
+ const thumbJoint=new THREE.Group();
+ thumbJoint.position.y=.075;
+ thumb.add(thumbJoint);
+
+ sphere(thumbJoint,[0,0,0],[.019,.019,.019],skinLight);
+
+ const thumb2=capsule(thumbJoint,.065,.016,skinLight);
+ sphere(thumbJoint,[0,.065,0],[.016,.016,.016],skinMat);
+
+ hand.position.set(
+  isLeft?-.165:.165,
+  -.49,
+  -.79
+ );
+
+ hand.rotation.z=isLeft?.035:-.035;
+ camera.add(hand);
+
+ return {hand,wrist,palm,fingers,thumb,side};
+}
+
+const left=createHand(true);
+const right=createHand(false);
+
+/* =========================
+   CAMERA SMOOTHING
+========================= */
+
+let targetYaw=0;
+let targetPitch=0;
+let currentYaw=0;
+let currentPitch=0;
+
+let dragging=false;
+let lastX=0,lastY=0;
+
+renderer.domElement.addEventListener("pointerdown",e=>{
+ dragging=true;
+ lastX=e.clientX;
+ lastY=e.clientY;
 });
 
-document.getElementById("reset").onclick = () => {
-  yaw = 0;
-  pitch = 0;
+window.addEventListener("pointerup",()=>{
+ dragging=false;
+});
+
+window.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+
+ const dx=e.clientX-lastX;
+ const dy=e.clientY-lastY;
+
+ targetYaw-=dx*.0025;
+ targetPitch-=dy*.0025;
+
+ targetPitch=THREE.MathUtils.clamp(
+  targetPitch,-.5,.5
+ );
+
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+document.getElementById("reset").onclick=()=>{
+ targetYaw=0;
+ targetPitch=0;
 };
 
-// RECORDING
-let recorder = null;
-let chunks = [];
+/* =========================
+   ANIMATION ENGINE
+========================= */
 
-const recordButton = document.getElementById("record");
-const stopButton = document.getElementById("stop");
+const clock=new THREE.Clock();
 
-recordButton.onclick = () => {
+function smoothDamp(current,target,speed,dt){
+ return THREE.MathUtils.damp(current,target,speed,dt);
+}
+
+function animateHand(hand,t,dt,offset){
+ const wave=Math.sin(t*1.1+offset);
+ const slowWave=Math.sin(t*.65+offset);
+
+ // Pergelangan bergerak lembut
+ hand.hand.rotation.x=smoothDamp(
+  hand.hand.rotation.x,
+  -.035+wave*.012,
+  3.5,dt
+ );
+
+ hand.hand.rotation.z=smoothDamp(
+  hand.hand.rotation.z,
+  hand.side*.035+slowWave*.012,
+  3,dt
+ );
+
+ // Gerakan jari independen
+ hand.fingers.forEach((finger,i)=>{
+  const motion=Math.sin(t*.8+finger.phase+offset)*.035;
+
+  const curl=.06+motion;
+
+  finger.root.rotation.x=smoothDamp(
+   finger.root.rotation.x,
+   curl,
+   4,dt
+  );
+
+  finger.joint1.rotation.x=smoothDamp(
+   finger.joint1.rotation.x,
+   .035+motion*.5,
+   4,dt
+  );
+
+  finger.joint2.rotation.x=smoothDamp(
+   finger.joint2.rotation.x,
+   .025+motion*.35,
+   4,dt
+  );
+ });
+
+ hand.thumb.rotation.z=smoothDamp(
+  hand.thumb.rotation.z,
+  hand.side*(.35+Math.sin(t*.7+offset)*.025),
+  3,dt
+ );
+}
+
+function animate(){
+ requestAnimationFrame(animate);
+
+ const dt=Math.min(clock.getDelta(),.04);
+ const t=clock.elapsedTime;
+
+ currentYaw=smoothDamp(currentYaw,targetYaw,5,dt);
+ currentPitch=smoothDamp(currentPitch,targetPitch,5,dt);
+
+ camera.rotation.order="YXZ";
+ camera.rotation.y=currentYaw;
+ camera.rotation.x=currentPitch;
+
+ // Animasi tubuh dan tangan
+ animateHand(left,t,dt,0);
+ animateHand(right,t,dt,.6);
+
+ // Ponsel mengikuti gerakan kecil tangan
+ phone.position.y=-.37+Math.sin(t*.7)*.002;
+ phone.rotation.z=Math.sin(t*.55)*.002;
+
+ renderer.render(scene,camera);
+}
+animate();
+
+/* =========================
+   VIDEO RECORDING
+========================= */
+
+let recorder=null;
+let chunks=[];
+
+const recordButton=document.getElementById("record");
+const status=document.getElementById("status");
+
+recordButton.onclick=()=>{
+ if(!recorder||recorder.state==="inactive"){
+  if(!renderer.domElement.captureStream||
+     !window.MediaRecorder){
+   status.textContent="Browser tidak mendukung rekaman.";
+   return;
+  }
+
+  const stream=renderer.domElement.captureStream(30);
+  let mime="video/webm;codecs=vp9";
+
+  if(!MediaRecorder.isTypeSupported(mime)){
+   mime="video/webm";
+  }
+
+  try{
+   recorder=new MediaRecorder(stream,{mimeType:mime});
+  }catch(e){
+   status.textContent="Gagal memulai rekaman.";
+   return;
+  }
+
+  chunks=[];
+
+  recorder.ondataavailable=e=>{
+   if(e.data.size>0)chunks.push(e.data);
+  };
+
+  recorder.onstop=()=>{
+   const blob=new Blob(chunks,{type:"video/webm"});
+   const url=URL.createObjectURL(blob);
+   const link=document.createElement("a");
+   link.href=url;
+   link.download="ZAYOU-v05.webm";
+   link.click();
+   setTimeout(()=>URL.revokeObjectURL(url),3000);
+   status.textContent="Video berhasil disimpan.";
+  };
+
+  recorder.start();
+  recordButton.textContent="STOP REKAMAN";
+  status.textContent="SEDANG MEREKAM";
+ }else{
+  recorder.stop();
+  recordButton.textContent="REKAM VIDEO";
+  status.textContent="MEMPROSES VIDEO";
+ }
+};
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+});
+</script>
+</body>
+</html>
+Button.onclick = () => {
   const stream = renderer.domElement.captureStream(30);
 
   const mimeTypes = [
